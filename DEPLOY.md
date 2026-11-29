@@ -63,6 +63,26 @@ are repository **variables** (the Variables tab):
 
 `SSH_KNOWN_HOSTS` is obtained once locally with `ssh-keyscan -p <port> <host>`.
 
+### SSH key preflight
+
+Before anything is built, the `ssh_preflight` job checks that the deploy key
+is actually accepted by the server. The check lives in
+`.github/scripts/ssh-preflight.sh` and it tells apart the ways it can fail,
+because each one needs a different fix:
+
+| Message | What it means | What to do |
+| --- | --- | --- |
+| `the deploy key secret is empty` | `SSH_PRIVATE_KEY` is not set | Set the secret |
+| `the deploy key secret does not hold a valid private key` | The secret is not a valid private key | Replace the secret with the real key |
+| `the deploy key is not authorized on ...` | The server rejected the key (`Permission denied (publickey)`) | Add the public key in the hosting panel (SSH Keys) |
+| `the host key of ... does not match the known_hosts entry` | The server host key changed | Update `SSH_KNOWN_HOSTS` |
+| `the deploy host ... did not answer after 3 attempts` | The server did not answer (network or host down) | Retry the release; the check already retries three times on its own |
+
+The script is covered by `.github/scripts/ssh-preflight.test.sh`, which runs on
+every workflow run, pull requests and releases, in the `workflow_scripts` job: it replaces `ssh` with a stub
+that reproduces each failure and asserts the message, the retry count and the
+exit code.
+
 ### Trigger a deploy
 
 The pipeline runs only when a tag matching `v*.*.*` is created:
