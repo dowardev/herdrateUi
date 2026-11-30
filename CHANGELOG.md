@@ -16,6 +16,9 @@ Three changelogs, no duplication:
 
 ## [Unreleased]
 
+### Changed
+- **`CI_TEMPLATE.md`**: the template now documents the GitHub Actions pipeline (triggers `pull_request`, `push` tags, `workflow_dispatch`; `release_gate` job; lint/test/build jobs; `ssh_preflight` and `workflow_scripts` jobs; deploy/rollback/publish jobs; concurrency and `permissions: contents: read`), the deploy key preflight script and its 23-case test suite, and the GitHub repository secrets/variables — replacing the retired GitLab CI pipeline description.
+
 ### Fixed
 - **`.github/workflows/release.yml`**: the deploy key preflight no longer reports every failure as "the deploy key is not authorized". The check moved to `.github/scripts/ssh-preflight.sh` and it tells apart a rejected key, a stale host key and an unreachable server, because each one needs a different fix; an unreachable server is now retried three times instead of failing the release on the first timeout. The script has its own test (`.github/scripts/ssh-preflight.test.sh`), run by the `workflow_scripts` job on every workflow run, pull requests and releases.
 - **`packages/vue/package.json`**: the package declares its repository, which npm requires to validate the provenance of a publication. Without it the registry rejected the 0.4.3 publication with a `422 Unprocessable Entity` even though the trusted publisher was configured correctly and the provenance statement was signed.
