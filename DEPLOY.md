@@ -253,8 +253,14 @@ The job publishes with trusted publishing, so the release is authorized by
 the workflow itself and nothing has to be stored in the repository. Setting
 it up for this package is a one-time step on npmjs.com; npm documents it in
 [Trusted publishers](https://docs.npmjs.com/trusted-publishers). The
-repository, the workflow file (`release.yml`) and the `production` environment
-are the values npm asks for.
+repository, the workflow file (`release.yml`) and the environment are the
+values npm asks for.
+
+Leave the environment field empty: the publish job does not declare one. Only
+the deploy and rollback jobs use a GitHub environment, and npm matches the
+trusted publisher against the environment of the job that asks for the token,
+so naming an environment the publish job never declares makes the publication
+fail.
 
 ### The fallback path
 

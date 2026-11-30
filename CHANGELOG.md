@@ -18,7 +18,7 @@ Three changelogs, no duplication:
 
 ### Changed
 - The library is now published by the pipeline itself, on the same release tag that deploys the documentation. It reuses the build that the tests already validated, skips the publication when that version is already in the registry, and publishes with provenance attached. The release is authorized through trusted publishing, with a registry credential kept only as the fallback.
-- The deployment documentation now describes the whole pipeline (its nine jobs, the automatic npm publication, the rollback that can be started from the Actions tab) and states that only an unreachable server is retried, since retrying cannot fix a rejected key or a changed host key.
+- The deployment documentation now describes the whole pipeline (its nine jobs, the automatic npm publication, the rollback that can be started from the Actions tab) and states that only an unreachable server is retried, since retrying cannot fix a rejected key or a changed host key. The trusted publishing setup now says to leave the environment field empty, because the publish job does not declare one.
 - The library README now includes the search bar in the component list and explains the two design lines, the optional formatting peer dependencies and the package export map.
 - The local check script runs again: it no longer points at the retired GitLab CI file.
 
