@@ -16,6 +16,12 @@ Three changelogs, no duplication:
 
 ## [Unreleased]
 
+### Changed
+- The library is now published by the pipeline itself, on the same release tag that deploys the documentation. It reuses the build that the tests already validated, skips the publication when that version is already in the registry, and publishes with provenance attached. The release is authorized through trusted publishing, with a registry credential kept only as the fallback.
+- The deployment documentation now describes the whole pipeline (its nine jobs, the automatic npm publication, the rollback that can be started from the Actions tab) and states that only an unreachable server is retried, since retrying cannot fix a rejected key or a changed host key.
+- The library README now includes the search bar in the component list and explains the two design lines, the optional formatting peer dependencies and the package export map.
+- The local check script runs again: it no longer points at the retired GitLab CI file.
+
 ### Fixed
 - **`.github/workflows/release.yml`**: the deploy key preflight no longer reports every failure as "the deploy key is not authorized". The check moved to `.github/scripts/ssh-preflight.sh` and it tells apart a rejected key, a stale host key and an unreachable server, because each one needs a different fix; an unreachable server is now retried three times instead of failing the release on the first timeout. The script has its own test (`.github/scripts/ssh-preflight.test.sh`), run by the `workflow_scripts` job on every workflow run, pull requests and releases.
 - **`packages/vue/package.json`**: the package declares its repository, which npm requires to validate the provenance of a publication. Without it the registry rejected the 0.4.3 publication with a `422 Unprocessable Entity` even though the trusted publisher was configured correctly and the provenance statement was signed.

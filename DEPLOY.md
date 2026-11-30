@@ -56,6 +56,7 @@ are repository **variables** (the Variables tab):
 |----------|-------------|---------|
 | `SSH_PRIVATE_KEY` | Private SSH key | `-----BEGIN OPENSSH PRIVATE KEY-----...` |
 | `SSH_KNOWN_HOSTS` | Host fingerprint line | `|1|abc… ssh-ed25519 AAAA…` |
+| `NPM_TOKEN` | npm automation token. Optional: only needed when trusted publishing (OIDC) is not configured on npmjs.com | `npm_…` |
 | `SSH_HOST` | Server IP or domain | `deploy.ejemplo.com` |
 | `SSH_PORT` | SSH port | `22` |
 | `SSH_USER` | SSH user | `deploy_user` |
@@ -77,6 +78,11 @@ because each one needs a different fix:
 | `the deploy key is not authorized on ...` | The server rejected the key (`Permission denied (publickey)`) | Add the public key in the hosting panel (SSH Keys) |
 | `the host key of ... does not match the known_hosts entry` | The server host key changed | Update `SSH_KNOWN_HOSTS` |
 | `the deploy host ... did not answer after 3 attempts` | The server did not answer (network or host down) | Retry the release; the check already retries three times on its own |
+
+Only an unreachable server is retried: a timeout or a refused connection is
+attempted three times with an exponential backoff of 10s, 20s and 40s. A
+rejected key or a host key mismatch fails immediately, because retrying cannot
+fix either one.
 
 The script is covered by `.github/scripts/ssh-preflight.test.sh`, which runs on
 every workflow run, pull requests and releases, in the `workflow_scripts` job: it replaces `ssh` with a stub
@@ -129,16 +135,28 @@ The pipeline accepts `vX.Y.Z`, `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N`,
 
 | Stage | Job | Command | Description |
 |-------|-----|---------|-------------|
+| gate | `release_gate` | bash | Validates the tag against the semver pattern; nothing else runs unless it is a valid release tag |
 | `lint` | `lint` | `pnpm check` | Biome + pipe check in markdown |
 | `test` | `test` | `pnpm test` | Unit tests with Vitest |
 | `build` | `build` | `pnpm build` | Builds library + docs |
-| `deploy` | `deploy_docs` | `tar + scp + ssh` | Packages, uploads and extracts docs on server |
+| preflight | `ssh_preflight` | `ssh-preflight.sh` | Checks the deploy key against the server before anything is published |
+| scripts | `workflow_scripts` | `ssh-preflight.test.sh` | Runs the 23-case preflight test suite on every workflow run |
+| `deploy` | `deploy_docs` | `tar + scp + ssh` | Packages, uploads and extracts docs on server (`environment: production`) |
+| rollback | `rollback` | workflow_dispatch | Rebuilds and redeploys the previous tag, or the tag given as input |
+| publish | `publish_npm` | `npm publish --provenance --access public` | Publishes the library to npm with trusted publishing (OIDC) |
 
 ```text
-[Create tag v*.*.*] → lint → test → build → deploy_docs
+[Create tag v*.*.*] → release_gate → lint → test → build → deploy_docs → publish_npm
+[Every run]         → workflow_scripts
+[workflow_dispatch] → rollback
 ```
 
 If **lint** or **test** fail, the pipeline stops and nothing is deployed.
+
+The workflow runs on `pull_request`, on `v*.*.*` tags and on `workflow_dispatch`.
+Runs are grouped by workflow and ref with `cancel-in-progress: true`, so a new
+push to the same branch cancels the previous run, and the build artifact is
+kept for one day.
 
 ---
 
@@ -206,10 +224,19 @@ pnpm docs:dev
 
 ---
 
-## Publish the library to npm (manual)
+## Publish the library to npm
 
-The `@dowardev/herdrate-vue` library is **not automatically published** by the
-pipeline. It must be published manually:
+The `@dowardev/herdrate-vue` library is published by the pipeline, in the
+`publish_npm` job, on the same valid release tag that deploys the docs. The
+job downloads the artifact that `build` already produced and tested, so it
+never recompiles the library.
+
+Before publishing it asks the registry whether that version already exists;
+if it does, the job skips the publication instead of failing. The publication
+runs with `npm publish --provenance --access public`, and the provenance
+statement is signed by GitHub Actions through OIDC (trusted publishing).
+
+The manual path below is the fallback, for publishing outside a release tag:
 
 ```bash
 # 1. Build the library (if not already built)
@@ -220,15 +247,42 @@ cd packages/vue
 npm publish
 ```
 
+### Trusted publishing (the normal path)
+
+The job publishes with trusted publishing, so the release is authorized by
+the workflow itself and nothing has to be stored in the repository. Setting
+it up for this package is a one-time step on npmjs.com; npm documents it in
+[Trusted publishers](https://docs.npmjs.com/trusted-publishers). The
+repository, the workflow file (`release.yml`) and the `production` environment
+are the values npm asks for.
+
+### The fallback path
+
+If trusted publishing is not configured, the job falls back to the
+`NPM_TOKEN` repository secret, and a registry credential is only needed in
+that case. The job warns when the secret is missing and the publication fails
+with a clear message instead of failing silently.
+
 ### Requirements (npm)
 
 - An account at [npmjs.com](https://npmjs.com)
-- Logged in: `npm login`
-- Publish permissions for the `@dowardev/herdrate-vue` package
+- Either trusted publishing configured for this repository and workflow, or
+  a logged-in session with publish permissions for `@dowardev/herdrate-vue`
 
 ---
 
 ## Rollback
+
+### Roll back from the Actions tab
+
+The `rollback` job runs on `workflow_dispatch`, in the `production`
+environment. It rebuilds a previous tag and redeploys it, running the same
+preflight and deploy steps as a release.
+
+- **Actions → Release → Run workflow**
+- **tag**: optional. Leave it empty and the job resolves the previous `v*` tag
+  automatically (the second newest by version order). Set it to rebuild a
+  specific tag.
 
 ### Revert deployed docs
 
