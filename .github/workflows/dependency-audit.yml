@@ -1,0 +1,83 @@
+# ============================================================
+# herdrateUi — daily dependency audit
+#
+# This repository has no Dependabot configuration: no version
+# updates, no security updates, no automatic pull requests. The
+# Dependabot alerts radar is not the detector either, because it only
+# raises advisories for the npm ecosystem once the dependency graph is
+# populated, and it mails nothing here.
+#
+# So the coverage has to come from somewhere. This workflow keeps it
+# in the one place that reaches an inbox: it runs on a schedule
+# instead of on every pull request, it opens nothing, and it fails —
+# which is what makes GitHub send the notification — only when a
+# committed lockfile actually carries an advisory. A clean run is
+# green and silent.
+#
+# The audit reads the committed lockfile, not the installed tree:
+# `pnpm audit` works straight from pnpm-lock.yaml, so the result is
+# exactly what the repository ships.
+# ============================================================
+
+name: dependency_audit
+
+on:
+  schedule:
+    # Daily at 06:00. The noise does not depend on the frequency: a clean
+    # run is green and mails nothing, so the cadence only sets how long a
+    # new advisory can sit unnoticed.
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit_dependencies:
+    name: audit_dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '11.3.0'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # The audit keeps its own exit code and writes its output to the
+      # run summary, so the notification email points at a run that opens
+      # with the table of findings instead of a raw log.
+      - name: Audit the npm dependencies
+        id: audit_npm
+        continue-on-error: true
+        run: |
+          set +e
+          pnpm audit > npm-audit.txt 2>&1
+          code=$?
+          set -e
+          {
+            echo '### npm dependencies'
+            echo '```'
+            cat npm-audit.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Fail the run if the lockfile carries an advisory
+        run: |
+          npm_code='${{ steps.audit_npm.outputs.exit_code }}'
+          {
+            echo '### Result'
+            echo
+            echo '| ecosystem | exit code |'
+            echo '| --- | --- |'
+            echo "| npm | $npm_code |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$npm_code" != 0 ]; then
+            echo "::error::Dependency advisories found (npm=$npm_code). The findings are in the run summary."
+            exit 1
+          fi
+          echo "No advisories in npm."

@@ -22,11 +22,16 @@ Three changelogs, no duplication:
 - The deployment documentation now describes the whole pipeline (its nine jobs, the automatic npm publication, the rollback that can be started from the Actions tab) and states that only an unreachable server is retried, since retrying cannot fix a rejected key or a changed host key. The trusted publishing setup now says to leave the environment field empty, because the publish job does not declare one.
 - The library README now includes the search bar in the component list and explains the two design lines, the optional formatting peer dependencies and the package export map.
 - The local check script runs again: it no longer points at the retired GitLab CI file.
+- The formatter and linter stay on the release line their configuration declares, instead of jumping to a newer minor that would rewrite the whole repository with different rules. The refresh of the resolved dependencies would otherwise have mixed a repo-wide reformat into a security update, and the diff would have been impossible to review.
 
 
 ### Fixed
 - **`.github/workflows/release.yml`**: the deploy key preflight no longer reports every failure as "the deploy key is not authorized". The check moved to `.github/scripts/ssh-preflight.sh` and it tells apart a rejected key, a stale host key and an unreachable server, because each one needs a different fix; an unreachable server is now retried three times instead of failing the release on the first timeout. The script has its own test (`.github/scripts/ssh-preflight.test.sh`), run by the `workflow_scripts` job on every workflow run, pull requests and releases.
 - **`packages/vue/package.json`**: the package declares its repository, which npm requires to validate the provenance of a publication. Without it the registry rejected the 0.4.3 publication with a `422 Unprocessable Entity` even though the trusted publisher was configured correctly and the provenance statement was signed.
+
+### Security
+- The dependency chain no longer carries known advisories. The test tooling and the documentation chain moved to their current releases, and the two transitive packages that the vulnerable parents keep pinned were overridden to a patched version, without touching any other dependency. The published library, its API and its rendered output stay the same.
+- The pipeline audits the dependencies every day and fails the run when it finds an advisory, so a new one reaches the inbox the day it is published instead of waiting for the next release. The run reports what it found in its summary and opens no pull requests by itself.
 
 ## [0.4.3] - 2026-11-28
 

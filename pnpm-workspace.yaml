@@ -5,3 +5,7 @@ packages:
 allowBuilds:
   esbuild: true
   msgpackr-extract: false
+
+overrides:
+  js-beautify>glob: 14.0.9
+  editorconfig>minimatch: 11.0.22
