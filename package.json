@@ -11,7 +11,7 @@
     "check": "biome check packages/ docs/ biome.json"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.5",
+    "@biomejs/biome": "~2.5.5",
     "@vitejs/plugin-vue": "^6.0.7",
     "@vue/test-utils": "^2.4.11",
     "happy-dom": "^15.11.0",
