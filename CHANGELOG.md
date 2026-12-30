@@ -32,6 +32,7 @@ Three changelogs, no duplication:
 ### Security
 - The dependency chain no longer carries known advisories. The test tooling and the documentation chain moved to their current releases, and the two transitive packages that the vulnerable parents keep pinned were overridden to a patched version, without touching any other dependency. The published library, its API and its rendered output stay the same.
 - The pipeline audits the dependencies every day and fails the run when it finds an advisory, so a new one reaches the inbox the day it is published instead of waiting for the next release. The run reports what it found in its summary and opens no pull requests by itself.
+- An advisory that was published after the last drain is now cleared: the test tooling chain was pinning a vulnerable version of a transitive package, and it was moved to the patched release without touching any other dependency. The published library, its API and its rendered output stay the same.
 
 ## [0.4.3] - 2026-11-28
 

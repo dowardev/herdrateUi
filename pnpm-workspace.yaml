@@ -8,4 +8,7 @@ allowBuilds:
 
 overrides:
   js-beautify>glob: 14.0.9
-  editorconfig>minimatch: 11.0.22
+  editorconfig>minimatch: 11.0.25
+  # glob pins minimatch 11.0.23; the compile time denial of service of the
+  # repeated merge key recomputation is fixed in 11.0.25.
+  'glob@14.0.9>minimatch': 11.0.25
